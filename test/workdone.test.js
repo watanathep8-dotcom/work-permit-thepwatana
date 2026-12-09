@@ -252,6 +252,10 @@ module.exports = function run() {
     return /const totalTypes =/.test(src) && /const pct = totalTypes \? \(100 \* count \/ totalTypes\)\.toFixed\(1\)/.test(src) &&
       /toFixed\(1\)/.test(src) && /\$\{pct\}%/.test(src);
   })());
+  check('dashboard loads the percentage renderer after cache refresh', (() => {
+    const html = fs.readFileSync(path.join(ROOT, 'docs/admin/dashboard.html'), 'utf8');
+    return /pages\/dashboard\.js\?v=8/.test(html);
+  })());
   check('canReportWorkDone: approved & not reported only', WP.canReportWorkDone({ status: 'approved', es: 'approved' }) &&
     !WP.canReportWorkDone({ status: 'approved', work_done_at: '2026-10-08 10:00:00' }) && ['pending', 'rejected', 'closed'].every((s) => !WP.canReportWorkDone({ status: s })));
   const wh = WP.workDoneHTML({ status: 'approved', work_done_at: '2026-10-08 16:30:00', work_done_note: 'เสร็จ <script>', work_done_photos: [{ fid: 'abc', name: 'a"b.jpg', mime: 'image/jpeg', size: 10 }] });
