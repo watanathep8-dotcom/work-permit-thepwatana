@@ -235,12 +235,18 @@ module.exports = function run() {
   const lh = WP.inspLegacyHTML(legacyIns, 'owner');
   check('extra lines HTML: escaped, with Thai time', /ก่อนเริ่มงาน: อารี &lt;b&gt; · 8 ต\.ค\. 2569 09:15 น\./.test(lh) && /ระหว่างทำงาน: อารี 2/.test(lh) && !/after|y</.test(lh), lh);
   check('no legacy stamps → nothing extra', WP.inspLegacyHTML(legacyIns, 'safety') === '' && WP.inspLegacyHTML({}, 'owner') === '' && WP.inspLegacyHTML(null, 'x') === '');
-  check('view page: one merged column + หลังเสร็จงาน + หมายเหตุ, no before / during inputs', (() => {
+  check('view page: separate approval / before / during / after columns with approval fallback', (() => {
     const src = fs.readFileSync(path.join(ROOT, 'docs/assets/js/pages/view.js'), 'utf8');
-    return /WP\.INSP_MERGED_LABEL/.test(src) && /inspectStages\.after/.test(src) && !/data-s="before"|data-s="during"|data-s="\$\{sk\}"/.test(src) &&
-      /อนุมัติ & ตรวจสอบ \(ก่อนเริ่มงาน \/ หลังเสร็จงาน\)/.test(src);
+    return !/WP\.INSP_MERGED_LABEL/.test(src) && /inspectStages\.before/.test(src) && /inspectStages\.during/.test(src) &&
+      /inspectStages\.after/.test(src) && /const inspectionCell = \(rk, sk\)/.test(src) && /permitCell\(rk\)/.test(src) &&
+      /\['before', 'during', 'after'\]/.test(src) && /if \(auto\)/.test(src) && /data-s="\$\{sk\}"/.test(src) &&
+      /อนุมัติ & ตรวจสอบ \(ก่อนเริ่มงาน \/ ระหว่างทำงาน \/ หลังเสร็จงาน\)/.test(src);
   })());
-  check('print page keeps the paper form (four columns)', !/INSP_MERGED/.test(fs.readFileSync(path.join(ROOT, 'docs/assets/js/pages/print.js'), 'utf8')));
+  check('print page: separate approval / before / during / after columns with approval fallback', (() => {
+    const src = fs.readFileSync(path.join(ROOT, 'docs/assets/js/pages/print.js'), 'utf8');
+    return !/INSP_MERGED/.test(src) && /การตรวจสอบ<br>ก่อนเริ่มงาน/.test(src) && /การตรวจสอบ<br>ระหว่างทำงาน/.test(src) &&
+      /การตรวจสอบ<br>หลังเสร็จงาน/.test(src) && /const inspectionCell = \(rk, sk\)/.test(src) && /approvalRecord\(rk\)/.test(src);
+  })());
   check('canReportWorkDone: approved & not reported only', WP.canReportWorkDone({ status: 'approved', es: 'approved' }) &&
     !WP.canReportWorkDone({ status: 'approved', work_done_at: '2026-10-08 10:00:00' }) && ['pending', 'rejected', 'closed'].every((s) => !WP.canReportWorkDone({ status: s })));
   const wh = WP.workDoneHTML({ status: 'approved', work_done_at: '2026-10-08 16:30:00', work_done_note: 'เสร็จ <script>', work_done_photos: [{ fid: 'abc', name: 'a"b.jpg', mime: 'image/jpeg', size: 10 }] });

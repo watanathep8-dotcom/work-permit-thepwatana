@@ -96,6 +96,20 @@
     if (rk === 'safety') return signCell(done ? sg.approver : '', c ? c.name : (done ? p.approver_name : ''), c ? c.at : (done ? p.approved_at : ''));
     return signCell('', c && c.name, c && c.at); // permit without the workflow: typed by the จป. as before
   };
+  const approvalRecord = rk => {
+    const c = (ins[rk] || {}).permit;
+    if (rk === 'owner' && p.workflow) return { img: p.area_approved_at ? sg.area : '', name: p.area_approved_at ? p.area_owner_name : '', at: p.area_approved_at };
+    if (rk === 'contractor' && p.workflow) return { img: p.resp_approved_at ? sg.resp : '', name: p.resp_approved_at ? p.responsible_name : '', at: p.resp_approved_at };
+    if (rk === 'safety') return { img: done ? sg.approver : '', name: c ? c.name : (done ? p.approver_name : ''), at: c ? c.at : (done ? p.approved_at : '') };
+    return { img: '', name: c && c.name, at: c && c.at };
+  };
+  const inspectionCell = (rk, sk) => {
+    const c = (ins[rk] || {})[sk];
+    const a = approvalRecord(rk);
+    const auto = !c && (sk === 'before' || sk === 'during') && a.name && a.at ? a : null;
+    const shown = c || auto;
+    return signCell(shown && shown.img, shown && shown.name, shown && shown.at);
+  };
   const noteCell = rk => {
     const c = rk === 'owner' ? p.area_comment : rk === 'contractor' ? p.resp_comment : (done ? p.approve_comment : '');
     return [(ins[rk] || {}).note, c].filter(Boolean).map(E).join('<br>');
@@ -134,7 +148,7 @@
     <tr><td colspan="6" class="stmt">${D.approvalStatement.map(E).join('<br>')}</td></tr>
     <tr class="sub center"><th style="width:19%"></th><th style="width:17%">การอนุญาตทำงาน<br>(ผู้อนุมัติ)</th><th style="width:15%">การตรวจสอบ<br>ก่อนเริ่มงาน</th><th style="width:15%">การตรวจสอบ<br>ระหว่างทำงาน</th><th style="width:15%">การตรวจสอบ<br>หลังเสร็จงาน</th><th>หมายเหตุ</th></tr>
     ${Object.entries(D.inspectRoles).map(([rk, rl]) => `<tr><td class="role">${E(rl)}</td><td class="center">${permitCell(rk)}</td>
-      ${['before', 'during', 'after'].map(sk => { const c = (ins[rk] || {})[sk]; return `<td class="center">${signCell('', c && c.name, c && c.at)}</td>`; }).join('')}
+      ${['before', 'during', 'after'].map(sk => `<td class="center">${inspectionCell(rk, sk)}</td>`).join('')}
       <td class="small val">${noteCell(rk)}</td></tr>`).join('')}
   </table>
   ${p.status === 'rejected' && p.approve_comment ? `<table><tr><td class="small"><b>เหตุผลที่ไม่อนุมัติ:</b> <span class="val">${WP.nl2br(p.approve_comment)}</span></td></tr></table>` : ''}

@@ -47,41 +47,51 @@
     if (rk === 'safety') { const c = (ins.safety || {}).permit; return { name: c ? c.name : (done ? p.approver_name : ''), at: c ? c.at : (done ? p.approved_at : ''), img: done ? sg.approver : '', wait: stage === 'safety' }; }
     return null; // legacy permit without workflow: typed by the จป. as before
   };
-  // one column "อนุมัติและตรวจสอบก่อนเริ่มงาน" (the approval covers the checks before / during the work):
-  // stage approval (rows 1–2) / จป. approval (row 3) — or, on a legacy permit, rows 1–2 typed by the
-  // จป. as before — plus any older "ก่อนเริ่มงาน" / "ระหว่างทำงาน" stamp as small lines
+  // The approval signature is also the automatic before/during inspection stamp.
+  // Explicit legacy before/during stamps remain the source for those cells when present.
   const stampCell = c => `<td><div class="insp-cell ${c ? 'filled' : ''}">`;
-  const mergedCell = rk => {
-    const extra = WP.inspLegacyHTML(ins, rk);
+  const approvalCell = rk => {
     const pc = permitCell(rk);
     if (pc) {
-      return `<td><div class="insp-cell ${pc.name || extra ? 'filled' : ''}">
+      return `<td><div class="insp-cell ${pc.name ? 'filled' : ''}">
                   ${pc.img ? `<img class="sig-img sm" src="${pc.img}">` : (pc.name ? '<i class="fa-solid fa-stamp stamp"></i>' : '')}
                   <div class="insp-name">${pc.name ? E(pc.name) : `<span class="muted">${pc.wait ? 'รออนุมัติ' : '—'}</span>`}</div>
-                  <small>${pc.at ? WP.thaiDate(pc.at, true) : '&nbsp;'}</small>${extra}</div></td>`;
+                  <small>${pc.at ? WP.thaiDate(pc.at, true) : '&nbsp;'}</small></div></td>`;
     }
     const c = (ins[rk] || {}).permit;
-    return `${stampCell(c || extra)}
+    return `${stampCell(c)}
                   ${c ? '<i class="fa-solid fa-stamp stamp"></i>' : ''}
                   <input data-r="${rk}" data-s="permit" value="${E(c ? c.name : '')}" placeholder="${editable ? 'ลงชื่อ...' : ''}" ${editable ? '' : 'disabled'}>
-                  <small>${c ? WP.thaiDate(c.at, true) : '&nbsp;'}</small>${extra}</div></td>`;
+                  <small>${c ? WP.thaiDate(c.at, true) : '&nbsp;'}</small></div></td>`;
   };
-  // "การตรวจสอบ หลังเสร็จงาน": the จป. types / "ลงชื่อฉัน"; rows 1–2 of an approved permit sign their own cell
-  const afterCell = rk => {
-    const c = (ins[rk] || {}).after;
+  const inspectionCell = (rk, sk) => {
+    const c = (ins[rk] || {})[sk];
+    const pc = permitCell(rk);
+    const auto = !c && (sk === 'before' || sk === 'during') && pc && pc.name && pc.at ? pc : null;
+    const shown = c || auto;
+    if (auto) {
+      return `<td><div class="insp-cell filled">
+                  ${auto.img ? `<img class="sig-img sm" src="${auto.img}">` : '<i class="fa-solid fa-stamp stamp"></i>'}
+                  <div class="insp-name">${E(auto.name)}</div>
+                  <small>${auto.at ? WP.thaiDate(auto.at, true) : '&nbsp;'}</small>
+                </div></td>`;
+    }
+    if (!c && p.workflow && (sk === 'before' || sk === 'during')) {
+      return `<td><div class="insp-cell"><span class="muted">${pc && pc.wait ? 'รออนุมัติ' : '—'}</span><small>&nbsp;</small></div></td>`;
+    }
     const mine = !c && selfRows.includes(rk);
     return `${stampCell(c)}
                   ${c ? '<i class="fa-solid fa-stamp stamp"></i>' : ''}
-                  <input data-r="${rk}" data-s="after" value="${E(c ? c.name : '')}" placeholder="${editable ? 'ลงชื่อ...' : ''}" ${editable ? '' : 'disabled'}>
+                  <input data-r="${rk}" data-s="${sk}" value="${E(c ? c.name : '')}" placeholder="${editable ? 'ลงชื่อ...' : ''}" ${editable ? '' : 'disabled'}>
                   <small>${c ? WP.thaiDate(c.at, true) : '&nbsp;'}</small>
-                  ${editable && rk === 'safety' && !c ? `<button type="button" class="btn sm ghost mt1 sign-me" data-r="${rk}" data-s="after"><i class="fa-solid fa-signature"></i> ลงชื่อฉัน</button>` : ''}
-                  ${mine && !editable ? `<button type="button" class="btn sm mt1 self-sign" data-r="${rk}" data-s="after"><i class="fa-solid fa-signature"></i> ลงชื่อตรวจสอบ</button>` : ''}
+                  ${editable && rk === 'safety' && !c ? `<button type="button" class="btn sm ghost mt1 sign-me" data-r="${rk}" data-s="${sk}"><i class="fa-solid fa-signature"></i> ลงชื่อฉัน</button>` : ''}
+                  ${mine && !editable ? `<button type="button" class="btn sm mt1 self-sign" data-r="${rk}" data-s="${sk}"><i class="fa-solid fa-signature"></i> ลงชื่อตรวจสอบ</button>` : ''}
                 </div></td>`;
   };
   const inspRows = Object.entries(D.inspectRoles).map(([rk, rl]) => `
             <tr><td class="role">${E(rl)}</td>
-              ${mergedCell(rk)}
-              ${afterCell(rk)}
+              ${approvalCell(rk)}
+              ${['before', 'during', 'after'].map(sk => inspectionCell(rk, sk)).join('')}
               <td><div class="insp-cell"><input data-r="${rk}" data-note="1" value="${E((ins[rk] || {}).note || '')}" placeholder="..." ${editable ? '' : 'disabled'}>${(() => { const c = rk === 'owner' ? p.area_comment : rk === 'contractor' ? p.resp_comment : (done ? p.approve_comment : ''); return c ? `<small>“${E(c)}”</small>` : ''; })()}</div></td>
             </tr>`).join('');
 
@@ -214,11 +224,11 @@
     </div>` : ''}
 
     <div class="card mb2 reveal">
-      <div class="card-h"><span class="ch-ic"><i class="fa-solid fa-clipboard-user ic-bob"></i></span><h3>อนุมัติ & ตรวจสอบ (ก่อนเริ่มงาน / หลังเสร็จงาน)</h3></div>
+      <div class="card-h"><span class="ch-ic"><i class="fa-solid fa-clipboard-user ic-bob"></i></span><h3>อนุมัติ & ตรวจสอบ (ก่อนเริ่มงาน / ระหว่างทำงาน / หลังเสร็จงาน)</h3></div>
       <div class="card-b" style="overflow-x:auto">
         <p class="text2 mt0 small-stmt">${D.approvalStatement.map(E).join(' ')}</p>
         <table class="insp" id="insp">
-          <thead><tr><th></th><th>${E(WP.INSP_MERGED_LABEL)}</th><th>${E(D.inspectStages.after)}</th><th>หมายเหตุ</th></tr></thead>
+           <thead><tr><th></th><th>${E(D.inspectStages.permit)}</th><th>${E(D.inspectStages.before)}</th><th>${E(D.inspectStages.during)}</th><th>${E(D.inspectStages.after)}</th><th>หมายเหตุ</th></tr></thead>
           <tbody>${inspRows}</tbody>
         </table>
         ${editable ? '<div class="flex mt2"><button class="btn" id="btn-save"><i class="fa-solid fa-floppy-disk"></i> บันทึกผลการตรวจสอบ</button><span class="hint">ระบบประทับเวลาให้อัตโนมัติเมื่อมีการลงชื่อ</span></div>' : ''}
