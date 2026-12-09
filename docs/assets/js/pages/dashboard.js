@@ -84,8 +84,9 @@
         if (doughnut) { ({ x, y } = el.tooltipPosition()); } else { x = el.x; y = el.y - 8; }
         c.save();
         c.font = '600 13px Kanit'; c.textAlign = 'center'; c.textBaseline = doughnut ? 'middle' : 'bottom';
-        c.lineWidth = 3; c.strokeStyle = 'rgba(4,23,14,.85)'; c.strokeText(String(v), x, y);
-        c.fillStyle = '#ecfdf5'; c.fillText(String(v), x, y);
+        const label = doughnut ? `${(100 * v / (chart.data.datasets[0].data.reduce((sum, n) => sum + (+n || 0), 0) || 1)).toFixed(1)}%` : String(v);
+        c.lineWidth = 3; c.strokeStyle = 'rgba(4,23,14,.85)'; c.strokeText(label, x, y);
+        c.fillStyle = '#ecfdf5'; c.fillText(label, x, y);
         c.restore();
       }));
     } };
@@ -97,12 +98,17 @@
       options: { maintainAspectRatio: false, layout: { padding: { top: 20 } }, animation: { duration: 1600, easing: 'easeOutElastic', delay: c => c.dataIndex * 60 },
         plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grace: '10%', ticks: { precision: 0 } }, x: { grid: { display: false } } } } }));
     const keys = Object.keys(WT);
+    const totalTypes = keys.reduce((sum, k) => sum + (d.byType[k] || 0), 0);
     charts.push(new Chart(document.getElementById('c-types'), { type: 'doughnut', data: { labels: keys.map(k => WT[k].short),
       datasets: [{ data: keys.map(k => d.byType[k] || 0), backgroundColor: keys.map(k => WT[k].color), borderColor: '#04170e', borderWidth: 3, hoverOffset: 14 }] },
       plugins: [valueLabels],
       options: { maintainAspectRatio: false, cutout: '64%', animation: { animateRotate: true, duration: 1800 }, plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, padding: 14,
-        // legend shows the count too: "งานทั่วไป (3)"
-        generateLabels: chart => Chart.overrides.doughnut.plugins.legend.labels.generateLabels(chart).map(l => ({ ...l, text: l.text + ' (' + (chart.data.datasets[0].data[l.index] || 0) + ')' })) } } } } }));
+        // legend shows both count and percentage: "งานทั่วไป (3 · 42.9%)"
+        generateLabels: chart => Chart.overrides.doughnut.plugins.legend.labels.generateLabels(chart).map(l => {
+          const count = chart.data.datasets[0].data[l.index] || 0;
+          const pct = totalTypes ? (100 * count / totalTypes).toFixed(1) : '0.0';
+          return { ...l, text: `${l.text} (${count} · ${pct}%)` };
+        }) } } } } }));
   }
   tick();
   if (WP.readOnly()) $('#reset-data').remove(); else $('#reset-data').onclick = resetData;

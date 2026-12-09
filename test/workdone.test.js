@@ -247,6 +247,11 @@ module.exports = function run() {
     return !/INSP_MERGED/.test(src) && /การตรวจสอบ<br>ก่อนเริ่มงาน/.test(src) && /การตรวจสอบ<br>ระหว่างทำงาน/.test(src) &&
       /การตรวจสอบ<br>หลังเสร็จงาน/.test(src) && /const inspectionCell = \(rk, sk\)/.test(src) && /approvalRecord\(rk\)/.test(src);
   })());
+  check('dashboard work-type chart: legend includes percentages', (() => {
+    const src = fs.readFileSync(path.join(ROOT, 'docs/assets/js/pages/dashboard.js'), 'utf8');
+    return /const totalTypes =/.test(src) && /const pct = totalTypes \? \(100 \* count \/ totalTypes\)\.toFixed\(1\)/.test(src) &&
+      /toFixed\(1\)/.test(src) && /\$\{pct\}%/.test(src);
+  })());
   check('canReportWorkDone: approved & not reported only', WP.canReportWorkDone({ status: 'approved', es: 'approved' }) &&
     !WP.canReportWorkDone({ status: 'approved', work_done_at: '2026-10-08 10:00:00' }) && ['pending', 'rejected', 'closed'].every((s) => !WP.canReportWorkDone({ status: s })));
   const wh = WP.workDoneHTML({ status: 'approved', work_done_at: '2026-10-08 16:30:00', work_done_note: 'เสร็จ <script>', work_done_photos: [{ fid: 'abc', name: 'a"b.jpg', mime: 'image/jpeg', size: 10 }] });
